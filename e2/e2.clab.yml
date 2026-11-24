@@ -1,0 +1,70 @@
+# NovaLeague - Entregable 2 - Fabric leaf & spine del CPD (topología base)
+#
+#              spine1                spine2
+#             /   |   \             /   |   \
+#            /    |    \___________/    |    \
+#           /     |     ___________     |     \
+#          /      |    /           \    |      \
+#       leaf1   leaf2 -----(cada leaf, a los dos spines)---- leaf3
+#         |        |                                          |
+#    srv-juego1  srv-juego2                               srv-comp
+#   10.100.110.11  10.100.110.12 (MISMA subred)        10.100.130.13
+#
+# Enlaces leaf-spine: /31 en 10.100.255.0/24 (ya configurados). Loopbacks (system0): 10.100.254.x/32.
+#   spine1 .1  spine2 .2  leaf1 .11  leaf2 .12  leaf3 .13
+# Routing, ECMP, VXLAN/EVPN y puertos de servidor: los configuráis vosotros.
+# Rango de ejemplo: 10.100.0.0/16. Cada grupo debe cambiarlo por el de su ficha.
+name: e2
+
+topology:
+  kinds:
+    nokia_srlinux:
+      image: ghcr.io/nokia/srlinux:24.10.1
+    linux:
+      image: ghcr.io/hellt/network-multitool
+
+  nodes:
+    spine1:
+      kind: nokia_srlinux
+      startup-config: configs/spine1.cfg
+    spine2:
+      kind: nokia_srlinux
+      startup-config: configs/spine2.cfg
+    leaf1:
+      kind: nokia_srlinux
+      startup-config: configs/leaf1.cfg
+    leaf2:
+      kind: nokia_srlinux
+      startup-config: configs/leaf2.cfg
+    leaf3:
+      kind: nokia_srlinux
+      startup-config: configs/leaf3.cfg
+
+    # Servidores de juego: la misma subred en dos leafs distintos (necesita VXLAN/EVPN)
+    srv-juego1:
+      kind: linux
+      exec:
+        - ip addr add 10.100.110.11/24 dev eth1
+        - ip route add 10.100.0.0/16 via 10.100.110.1
+    srv-juego2:
+      kind: linux
+      exec:
+        - ip addr add 10.100.110.12/24 dev eth1
+        - ip route add 10.100.0.0/16 via 10.100.110.1
+    # Plataforma de competición: otra subred (prueba avanzada: gateway anycast distribuido)
+    srv-comp:
+      kind: linux
+      exec:
+        - ip addr add 10.100.130.13/24 dev eth1
+        - ip route add 10.100.0.0/16 via 10.100.130.1
+
+  links:
+    - endpoints: ["spine1:e1-1", "leaf1:e1-1"]
+    - endpoints: ["spine1:e1-2", "leaf2:e1-1"]
+    - endpoints: ["spine1:e1-3", "leaf3:e1-1"]
+    - endpoints: ["spine2:e1-1", "leaf1:e1-2"]
+    - endpoints: ["spine2:e1-2", "leaf2:e1-2"]
+    - endpoints: ["spine2:e1-3", "leaf3:e1-2"]
+    - endpoints: ["leaf1:e1-3", "srv-juego1:eth1"]
+    - endpoints: ["leaf2:e1-3", "srv-juego2:eth1"]
+    - endpoints: ["leaf3:e1-3", "srv-comp:eth1"]

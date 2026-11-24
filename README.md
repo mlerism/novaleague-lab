@@ -10,8 +10,8 @@ con GitHub Codespaces.
 2. Un miembro del grupo crea una copia del repositorio: botón **Use this template → Create a new repository**,
    con visibilidad **Private**. En *Settings → Collaborators*, añadid al resto del grupo y al profesor (usuario
    `mlerism`). Trabajad siempre en vuestra copia, nunca en el repositorio del profesor.
-4. En vuestro repositorio: **Code → Codespaces → Create codespace on main**. Tarda unos minutos la primera vez.
-5. Se abre VS Code en el navegador con un terminal Linux. Todo lo que sigue se escribe en ese terminal.
+3. En vuestro repositorio: **Code → Codespaces → Create codespace on main**. Tarda unos minutos la primera vez.
+4. Se abre VS Code en el navegador con un terminal Linux. Todo lo que sigue se escribe en ese terminal.
 
 > **Horas gratuitas.** El Codespace usa una máquina de 4 cores, que consume vuestras horas gratuitas
 > mensuales. **Paradlo cuando no lo uséis** (menú de Codespaces → *Stop codespace*). Se detiene solo tras
@@ -92,7 +92,41 @@ Para que vuestros cambios se conserven al volver a desplegar, copiadlos también
 
 Capturad estas pruebas para el anexo del entregable.
 
-## 6. Problemas habituales
+## 6. Maqueta del E2: fabric leaf & spine del CPD
+
+**Destruid antes la del E1** (`cd e1 && sudo containerlab destroy -t e1.clab.yml --cleanup`): las dos a la vez no caben.
+
+```bash
+cd e2
+sudo containerlab deploy -t e2.clab.yml --max-workers 1
+bash check.sh
+```
+
+| Equipo | Qué es |
+|---|---|
+| spine1, spine2 | Spines (Nokia SR Linux) |
+| leaf1, leaf2, leaf3 | Leafs; cada uno conectado a los dos spines (Nokia SR Linux) |
+| srv-juego1, srv-juego2 | Servidores de juego en leafs distintos, **en la misma subred** (10.100.110.0/24) |
+| srv-comp | Plataforma de competición, en otra subred (10.100.130.0/24) |
+
+**Configurado:** las direcciones de los enlaces leaf-spine (/31 en 10.100.255.0/24, MTU 9216) y los loopbacks
+(`system0`, 10.100.254.x/32). El esquema y las direcciones están al principio de `e2/e2.clab.yml`.
+
+**A completar por el grupo:**
+1. **Underlay:** routing entre leafs y spines (eBGP con un AS por leaf, u OSPF) con **ECMP**: en cada leaf, el
+   loopback de otro leaf debe tener dos siguientes saltos.
+2. **Overlay:** VXLAN con EVPN para que srv-juego1 y srv-juego2 estén en la misma subred aunque cuelguen de leafs
+   distintos.
+3. **Caída de un spine:** con un ping en marcha entre los dos servidores, desactivad las interfaces de spine1
+   (`enter candidate` → `set / interface ethernet-1/{1..3} admin-state disable` → `commit now`) y contad los pings
+   perdidos. Volvedlas a activar.
+4. **Avanzado:** gateway anycast distribuido en los leafs, para que srv-juego1 llegue a srv-comp (otra subred).
+5. Adaptar el direccionamiento al rango de vuestra ficha.
+
+Guía de referencia: el tutorial oficial de EVPN-VXLAN de SR Linux (https://learn.srlinux.dev/tutorials/l2evpn/intro/)
+monta exactamente esto con 2 leafs y 1 spine.
+
+## 7. Problemas habituales
 
 | Síntoma | Qué hacer |
 |---|---|
