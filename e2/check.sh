@@ -24,8 +24,9 @@ lo_ping leaf1 $P.254.11 $P.254.13
 lo_ping leaf2 $P.254.12 $P.254.13
 
 echo "2. ECMP: en la tabla de leaf1, el loopback de leaf2 debe tener DOS siguientes saltos (uno por spine)"
-docker exec "clab-$LAB-leaf1" sr_cli "show network-instance default route-table ipv4-unicast prefix $P.254.12/32" 2>/dev/null \
-  | sed 's/^/        /'
+out=$(docker exec "clab-$LAB-leaf1" sr_cli "show network-instance default route-table ipv4-unicast prefix $P.254.12/32" 2>/dev/null \
+  | grep -A1 "^| $P.254.12/32" | cut -c1-150)
+[ -n "$out" ] && echo "$out" | sed 's/^/        /' || echo "        (leaf1 no tiene ruta a $P.254.12/32)"
 echo "   (revisadlo a mano y adjuntad la captura)"
 
 echo "3. Overlay: la misma subred en dos leafs (VXLAN/EVPN)"
@@ -38,6 +39,6 @@ srv_ping srv-juego1 $P.130.13 "srv-juego1 -> srv-comp (otra subred)"
 echo
 echo "Prueba de caída de un spine (a mano): deja un ping en marcha desde srv-juego1 a srv-juego2"
 echo "  docker exec -it clab-$LAB-srv-juego1 ping -i 0.2 $P.110.12"
-echo "y en otro terminal desactiva las interfaces de spine1 (ver README). Contad los pings perdidos."
+echo "y en otro terminal provocad la caída de spine1 de las dos formas del README (interfaces y docker pause)."
 echo
 echo "Resultado: $ok correctas, $ko pendientes o incorrectas"
