@@ -1,0 +1,64 @@
+# NovaLeague - Entregable 3 - WAN (topología base)
+#
+#   srv-juego ---- bcn-edge ===== op (operador, AS 65100) ===== ce-lis ---- pc-lis   (Lisboa)
+#   10.100.10.10      |  \                                \=== ce-sto ---- pc-sto   (Estocolmo)
+#                     |   \==== inet (Internet, AS 65200) ====/  (respaldo de los dos clubes)
+#
+# Sede: bcn-edge (AS 65000), LAN 10.100.10.0/24. Gaming houses: ce-lis (AS 65001, LAN 10.100.129.0/24) y
+# ce-sto (AS 65002, LAN 10.100.130.0/24). Enlaces con el operador en 100.64.0.0/29 y con Internet en
+# 198.51.100.0/29 (/31; los da cada proveedor). op e inet ya están configurados (BGP y BFD en su lado).
+# A configurar por el grupo: BGP en bcn-edge, ce-lis y ce-sto (políticas, preferencia del operador), BFD.
+# Retardos de cada ciudad: bash wan.sh retardos (después del deploy).
+# Rango de ejemplo: 10.100.0.0/16. Cada grupo debe cambiarlo por el de su ficha (las LAN y los loopbacks).
+name: e3
+
+topology:
+  kinds:
+    nokia_srlinux:
+      image: ghcr.io/nokia/srlinux:24.10.1
+    linux:
+      image: ghcr.io/hellt/network-multitool
+
+  nodes:
+    bcn-edge:
+      kind: nokia_srlinux
+      startup-config: configs/bcn-edge.cfg
+    op:
+      kind: nokia_srlinux
+      startup-config: configs/op.cfg
+    inet:
+      kind: nokia_srlinux
+      startup-config: configs/inet.cfg
+    ce-lis:
+      kind: nokia_srlinux
+      startup-config: configs/ce-lis.cfg
+    ce-sto:
+      kind: nokia_srlinux
+      startup-config: configs/ce-sto.cfg
+
+    srv-juego:
+      kind: linux
+      exec:
+        - ip addr add 10.100.10.10/24 dev eth1
+        - ip route add 10.100.0.0/16 via 10.100.10.1
+    pc-lis:
+      kind: linux
+      exec:
+        - ip addr add 10.100.129.10/24 dev eth1
+        - ip route add 10.100.0.0/16 via 10.100.129.1
+    pc-sto:
+      kind: linux
+      exec:
+        - ip addr add 10.100.130.10/24 dev eth1
+        - ip route add 10.100.0.0/16 via 10.100.130.1
+
+  links:
+    - endpoints: ["bcn-edge:e1-1", "srv-juego:eth1"]
+    - endpoints: ["bcn-edge:e1-2", "op:e1-1"]
+    - endpoints: ["bcn-edge:e1-3", "inet:e1-1"]
+    - endpoints: ["op:e1-2", "ce-lis:e1-1"]
+    - endpoints: ["op:e1-3", "ce-sto:e1-1"]
+    - endpoints: ["inet:e1-2", "ce-lis:e1-2"]
+    - endpoints: ["inet:e1-3", "ce-sto:e1-2"]
+    - endpoints: ["ce-lis:e1-3", "pc-lis:eth1"]
+    - endpoints: ["ce-sto:e1-3", "pc-sto:eth1"]

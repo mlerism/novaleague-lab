@@ -117,16 +117,66 @@ bash check.sh
    loopback de otro leaf debe tener dos siguientes saltos.
 2. **Overlay:** VXLAN con EVPN para que srv-juego1 y srv-juego2 estén en la misma subred aunque cuelguen de leafs
    distintos.
-3. **Caída de un spine:** con un ping en marcha entre los dos servidores, desactivad las interfaces de spine1
-   (`enter candidate` → `set / interface ethernet-1/{1..3} admin-state disable` → `commit now`) y contad los pings
-   perdidos. Volvedlas a activar.
+3. **Caída de un spine**, con un ping en marcha entre los dos servidores
+   (`docker exec -it clab-e2-srv-juego1 ping -i 0.2 10.100.110.12`), de dos formas:
+   - **Fallo visible:** desactivad las interfaces de spine1 (`enter candidate` →
+     `set / interface ethernet-1/{1..3} admin-state disable` → `commit now`). Contad los pings perdidos y volvedlas
+     a activar.
+   - **Fallo silencioso:** `docker pause clab-e2-spine1` (el spine se cuelga pero sus enlaces siguen arriba). Contad
+     los pings perdidos y `docker unpause clab-e2-spine1`. Repetidlo después de activar **BFD** en las sesiones del
+     underlay y comparad. ¿Por qué en el primer caso casi no se pierde nada?
 4. **Avanzado:** gateway anycast distribuido en los leafs, para que srv-juego1 llegue a srv-comp (otra subred).
 5. Adaptar el direccionamiento al rango de vuestra ficha.
 
 Guía de referencia: el tutorial oficial de EVPN-VXLAN de SR Linux (https://learn.srlinux.dev/tutorials/l2evpn/intro/)
 monta exactamente esto con 2 leafs y 1 spine.
 
-## 7. Problemas habituales
+**Tened paciencia:** el deploy tarda unos 2,5 minutos; tras configurar BGP, las sesiones tardan 30-60 s en
+establecerse; si la prueba 3 de `check.sh` falla justo después del deploy, esperad un minuto y repetidlo.
+
+## 7. Maqueta del E3: WAN
+
+**Destruid antes la del E1 o la del E2** (`sudo containerlab destroy -t e2.clab.yml --cleanup` en su carpeta).
+
+```bash
+cd e3
+sudo containerlab deploy -t e3.clab.yml --max-workers 1
+bash wan.sh retardos      # retardo de cada ciudad: repetidlo después de cada deploy
+bash check.sh
+```
+
+| Equipo | Qué es |
+|---|---|
+| bcn-edge | Router de borde de la sede de Barcelona (AS 65000) (Nokia SR Linux) |
+| srv-juego | Servidor de juego de la sede (10.100.10.10) |
+| op | Red del operador: L3VPN con ANS (AS 65100). **Ya configurado**; no lo toquéis |
+| inet | "Internet": camino de respaldo (AS 65200). **Ya configurado**; no lo toquéis |
+| ce-lis, ce-sto | Routers de las gaming houses de Lisboa (AS 65001) y Estocolmo (AS 65002) |
+| pc-lis, pc-sto | Un PC de cada gaming house (10.100.129.10 y 10.100.130.10) |
+
+**Configurado:** las direcciones de todos los enlaces (los /31 con el operador y con Internet los da cada proveedor),
+las LAN y los loopbacks. El operador e Internet tienen BGP y BFD en su lado. El esquema está al principio de
+`e3/e3.clab.yml`. Los retardos (`wan.sh retardos`) simulan la distancia: por el operador, Lisboa ~25 ms y Estocolmo
+~50 ms de RTT; por Internet, un 20 % más.
+
+**A completar por el grupo:**
+1. **eBGP** de bcn-edge, ce-lis y ce-sto con el operador y con Internet. Anunciad solo vuestra LAN.
+2. **Camino principal por el operador** en los dos sentidos (por ejemplo, `local-preference` a la entrada y
+   `as-path prepend` hacia Internet) y respaldo por Internet. Comprobadlo con `traceroute` desde los PC.
+3. **Conmutación**, con un ping en marcha (`docker exec -it clab-e3-pc-lis ping -i 0.2 10.100.10.10`):
+   - **Fallo visible:** `bash wan.sh enlace lis` (el CE desactiva su interfaz con el operador). Contad los pings
+     perdidos y `bash wan.sh restaurar lis`.
+   - **Fallo silencioso:** `bash wan.sh silencioso lis` (el enlace sigue arriba pero lo pierde todo). Contad los pings
+     perdidos sin BFD y después de activar **BFD** en vuestras sesiones BGP. `bash wan.sh restaurar lis` al acabar.
+4. **Fair play:** RTT de cada club hasta el servidor (prueba 3 de `check.sh`; poned en `FAIR` el límite de vuestra
+   ficha) y qué proponéis si la diferencia lo supera.
+5. Adaptar el direccionamiento de las LAN y de los loopbacks al rango de vuestra ficha (los enlaces con los
+   proveedores no cambian).
+
+En la realidad el camino por Internet sería un túnel (IPsec o SD-WAN): Internet no transporta direcciones privadas.
+En la maqueta, "inet" es una segunda red de proveedor para que la conmutación se vea con BGP.
+
+## 8. Problemas habituales
 
 | Síntoma | Qué hacer |
 |---|---|
@@ -137,3 +187,10 @@ monta exactamente esto con 2 leafs y 1 spine.
 | El Codespace va muy lento o se queda sin memoria | Comprobad que no tenéis dos labs desplegados (`sudo containerlab inspect --all`). |
 | Se han acabado las horas gratuitas | Avisad al profesor: hay alternativa en VM local o en el aula. |
 | Algún equipo no aplica la configuración | `docker logs clab-e1-<equipo>` y revisad el `.cfg`. |
+| E2: las sesiones eBGP están *established* pero no se recibe ninguna ruta | SR Linux no anuncia ni acepta nada por eBGP sin política: definid una `export-policy` y una `import-policy` (por ejemplo, que acepten los loopbacks). |
+| E2: EVPN está arriba pero srv-juego1 no llega a srv-juego2 | Revisad los *route targets*: si no los fijáis a mano, se derivan del AS de cada leaf y no coinciden. No da ningún error. |
+| E2: `show bfd peer` no existe | En esta versión: `info from state bfd network-instance default peer *`. |
+| E3: `check.sh` da un RTT de 1-2 ms | No se han aplicado los retardos: `bash wan.sh retardos` (se pierden en cada deploy). `bash wan.sh ver` los muestra. |
+| E3: el tráfico de ida va por el operador y la vuelta por Internet | La preferencia solo se ha puesto en un sentido: la sede y los clubes deben preferir el operador en sus dos políticas (entrada y salida). |
+| E3: tras `wan.sh restaurar` el tráfico sigue por Internet | Esperad: la sesión BGP con el operador tarda unos segundos en volver a *established*. |
+| E2: la prueba 2 de `check.sh` dice que no hay ruta | Es lo esperado hasta que configuréis el underlay. |
