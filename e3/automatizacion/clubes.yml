@@ -1,0 +1,22 @@
+# Fuente de verdad de los clubes (maqueta e3, rango de ejemplo 10.100.0.0/16).
+# Lo que la red DEBERÍA ser. Para añadir un club: una entrada más en 'clubes'.
+proveedores:
+  operador: {as: 65100}
+  internet: {as: 65200}
+bfd_ms: 100          # intervalo de BFD (ms); se detecta la caída tras 3 perdidos
+prepend: 3           # veces que se repite el AS propio en lo que se anuncia a Internet
+clubes:
+  ce-lis:
+    ciudad: Lisboa
+    as: 65001
+    router_id: 10.100.255.2
+    lan: 10.100.129.0/24
+    operador: {interfaz: ethernet-1/1, vecino: 100.64.0.2}
+    internet: {interfaz: ethernet-1/2, vecino: 198.51.100.2}
+  ce-sto:
+    ciudad: Estocolmo
+    as: 65002
+    router_id: 10.100.255.3
+    lan: 10.100.130.0/24
+    operador: {interfaz: ethernet-1/1, vecino: 100.64.0.4}
+    internet: {interfaz: ethernet-1/2, vecino: 198.51.100.4}

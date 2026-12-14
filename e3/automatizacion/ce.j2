@@ -1,0 +1,17 @@
+{#- Plantilla de la configuración de un CE (router de una gaming house) en formato "set /", el mismo de
+    configs/*.cfg. Variables: ce (nombre), c (sus datos en clubes.yml), p (proveedores), bfd_ms, prepend.
+    Cada línea que no empieza por "set" se ignora. -#}
+set / routing-policy prefix-set lan-propia prefix {{ c.lan }} mask-length-range exact
+set / network-instance default protocols bgp admin-state enable
+set / network-instance default protocols bgp autonomous-system {{ c.as }}
+set / network-instance default protocols bgp router-id {{ c.router_id }}
+set / network-instance default protocols bgp afi-safi ipv4-unicast admin-state enable
+{#- COMPLETAR 1. Políticas: exportar solo lan-propia al operador (export-op) y a Internet (export-inet, con
+    prepend de c.as repetido 'prepend' veces); a la entrada, local-preference más alta para el operador
+    (import-op) que para Internet (import-inet). -#}
+
+{#- COMPLETAR 2. Grupos BGP "operador" e "internet" con sus políticas, BFD (failure-detection) y un vecino en cada
+    uno: c.operador.vecino con peer-as p.operador.as, c.internet.vecino con peer-as p.internet.as. -#}
+
+{#- COMPLETAR 3. BFD en las subinterfaces c.operador.interfaz y c.internet.interfaz (subinterfaz .0), con
+    bfd_ms * 1000 microsegundos y multiplicador 3. Pista: un bucle {% for k in ["operador", "internet"] %}. -#}
