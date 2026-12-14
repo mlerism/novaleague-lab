@@ -176,6 +176,36 @@ las LAN y los loopbacks. El operador e Internet tienen BGP y BFD en su lado. El 
 En la realidad el camino por Internet sería un túnel (IPsec o SD-WAN): Internet no transporta direcciones privadas.
 En la maqueta, "inet" es una segunda red de proveedor para que la conmutación se vea con BGP.
 
+### Automatización de los CE (`e3/automatizacion/`)
+
+Con 10 gaming houses no se configura cada router a mano: la configuración de ce-lis y ce-sto se genera a partir de
+una **fuente de verdad** (`clubes.yml`) y una **plantilla** (`ce.j2`) que completáis vosotros.
+
+```bash
+pip install jinja2 pyyaml
+gnmic version || bash -c "$(curl -sL https://get-gnmic.openconfig.net)"   # cliente gNMI
+cd e3/automatizacion
+python3 generar.py              # genera salida/ce-lis.set y salida/ce-sto.set: revisadlos
+python3 generar.py --aplicar    # los aplica en los dos CE
+python3 generar.py --verificar  # ¿la red coincide con la fuente de verdad? + estado de las sesiones BGP
+cd .. && bash check.sh
+```
+
+1. **Plantilla:** completad las marcas COMPLETAR de `ce.j2` (políticas, grupos y vecinos BGP, BFD). Los CE se
+   configuran **solo** con `generar.py`; bcn-edge, a mano.
+2. **Deriva:** cambiad algo a mano en un CE (por ejemplo, la local-preference de ce-sto con
+   `docker exec clab-e3-ce-sto sr_cli -ec "set / routing-policy policy import-op default-action bgp local-preference set 150"`),
+   comprobad que `--verificar` lo detecta y corregidlo con `--aplicar`, sin entrar en el equipo.
+3. **Telemetría:** en un terminal, suscribíos al estado de la sesión BGP de ce-lis con el operador; en otro, provocad
+   el fallo silencioso. Anotad la hora de la caída y de la vuelta, sin BFD y con BFD:
+
+```bash
+gnmic -a clab-e3-ce-lis -u admin -p 'NokiaSrl1!' --skip-verify -e json_ietf subscribe \
+  --path "/network-instance[name=default]/protocols/bgp/neighbor[peer-address=100.64.0.2]/session-state" \
+  --stream-mode on-change
+bash wan.sh silencioso lis      # (otro terminal) y después: bash wan.sh restaurar lis
+```
+
 ## 8. Problemas habituales
 
 | Síntoma | Qué hacer |
