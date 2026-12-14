@@ -56,6 +56,18 @@ def normal(linea):
     return " ".join(linea.replace('"', "").split())
 
 
+def presente(linea, activa):
+    """info flat da una hoja por línea: "... neighbor X peer-as A peer-group G" aparece partida en dos."""
+    t = normal(linea).split()
+    if " ".join(t) in activa:
+        return True
+    for n in range(2, (len(t) - 2) // 2 + 1):  # n hojas al final de la línea
+        base, hojas = t[:-2 * n], t[-2 * n:]
+        if all(" ".join(base + hojas[i:i + 2]) in activa for i in range(0, 2 * n, 2)):
+            return True
+    return False
+
+
 def main():
     with open(os.path.join(AQUI, "clubes.yml"), encoding="utf-8") as f:
         fuente = yaml.safe_load(f)
@@ -81,7 +93,7 @@ def main():
         diferencias = 0
         for ce, lineas in generado.items():
             activa = configuracion_activa(ce)
-            faltan = [l for l in lineas if normal(l) not in activa]
+            faltan = [l for l in lineas if not presente(l, activa)]
             diferencias += len(faltan)
             print(f"{ce}: {len(lineas) - len(faltan)}/{len(lineas)} líneas coinciden")
             for l in faltan:
