@@ -168,6 +168,9 @@ las LAN y los loopbacks. El operador e Internet tienen BGP y BFD en su lado. El 
      perdidos y `bash wan.sh restaurar lis`.
    - **Fallo silencioso:** `bash wan.sh silencioso lis` (el enlace sigue arriba pero lo pierde todo). Contad los pings
      perdidos sin BFD y después de activar **BFD** en vuestras sesiones BGP. `bash wan.sh restaurar lis` al acabar.
+     En la maqueta (SR Linux virtual) BFD funciona como mínimo a 1 s aunque configuréis 100 ms: la caída se detecta
+     en unos 3 s; en un equipo físico, con 100 ms, en 0,3 s. El intervalo real se ve en `active-transmit-interval`
+     de `info from state bfd network-instance default peer *`.
 4. **Fair play:** RTT de cada club hasta el servidor (prueba 3 de `check.sh`; poned en `FAIR` el límite de vuestra
    ficha) y qué proponéis si la diferencia lo supera.
 5. Adaptar el direccionamiento de las LAN y de los loopbacks al rango de vuestra ficha (los enlaces con los
@@ -222,5 +225,6 @@ bash wan.sh silencioso lis      # (otro terminal) y después: bash wan.sh restau
 | E2: `show bfd peer` no existe | En esta versión: `info from state bfd network-instance default peer *`. |
 | E3: `check.sh` da un RTT de 1-2 ms | No se han aplicado los retardos: `bash wan.sh retardos` (se pierden en cada deploy). `bash wan.sh ver` los muestra. |
 | E3: el tráfico de ida va por el operador y la vuelta por Internet | La preferencia solo se ha puesto en un sentido: la sede y los clubes deben preferir el operador en sus dos políticas (entrada y salida). |
-| E3: tras `wan.sh restaurar` el tráfico sigue por Internet | Esperad: la sesión BGP con el operador tarda unos segundos en volver a *established*. |
+| E3: `check.sh` falla justo después de desplegar o de aplicar la configuración | Las sesiones BGP tardan hasta ~80 s en estar *established*: esperad a verlo en `show network-instance default protocols bgp neighbor` y repetid. |
+| E3: tras `wan.sh restaurar` el tráfico sigue por Internet | Esperad: la sesión BGP con el operador tarda unos segundos en volver a *established* (tras un fallo visible, unos 25 s). |
 | E2: la prueba 2 de `check.sh` dice que no hay ruta | Es lo esperado hasta que configuréis el underlay. |
